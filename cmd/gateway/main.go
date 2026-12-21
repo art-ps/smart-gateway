@@ -24,7 +24,19 @@ func main() {
 	if len(rules) == 0 {
 		log.Fatal("ROUTED_DOMAINS required")
 	}
-	if len(os.Args) == 2 && os.Args[1] == "--check-config" {
+	if len(os.Args) > 1 {
+		if len(os.Args) != 2 {
+			log.Fatal("expected one command")
+		}
+		switch os.Args[1] {
+		case "--check-config":
+		case "--healthcheck":
+			if err := health(ip, rules[0], "127.0.0.1:5353", "127.0.0.1:8443"); err != nil {
+				log.Fatal(err)
+			}
+		default:
+			log.Fatal("unknown command")
+		}
 		return
 	}
 	upstream := os.Getenv("DNS_UPSTREAM")
