@@ -1,0 +1,27 @@
+services:
+  gateway:
+    build: .
+    restart: unless-stopped
+    environment:
+      GATEWAY_IP: ${PRIVATE_BIND_IP:?Set private tunnel IPv4}
+      ROUTED_DOMAINS: ${ROUTED_DOMAINS:?Set allowed domains}
+      DNS_UPSTREAM: "1.1.1.1:53"
+    ports:
+      - "${PRIVATE_BIND_IP}:443:8443/tcp"
+    networks: [backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  adguard:
+    image: adguard/adguardhome:v0.107.59
+    restart: unless-stopped
+    ports:
+      - "${PRIVATE_BIND_IP}:53:53/tcp"
+      - "${PRIVATE_BIND_IP}:53:53/udp"
+      - "127.0.0.1:3000:3000/tcp"
+      - "127.0.0.1:8080:80/tcp"
+    volumes:
+      - ./data/adguard/work:/opt/adguardhome/work
+      - ./data/adguard/conf:/opt/adguardhome/conf
+    networks: [backend]
+networks:
+  backend:
