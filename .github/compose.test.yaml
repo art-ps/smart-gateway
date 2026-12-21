@@ -1,0 +1,8 @@
+services:
+  gateway:
+    ports: !reset []
+  adguard:
+    ports: !reset []
+networks:
+  backend:
+    internal: true

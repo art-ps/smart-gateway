@@ -17,7 +17,7 @@ go test -race ./...
 go build ./cmd/gateway
 ```
 
-CI also validates Compose and builds the container.
+CI starts an isolated Compose network and checks a routed DNS query through AdGuard Home.
 
 ## Русский
 

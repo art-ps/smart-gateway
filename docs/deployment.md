@@ -1,14 +1,27 @@
-# Private MVP deployment / Развёртывание
+# Private deployment / Развёртывание
 
-Not production validated. Requires an existing private tunnel with access restricted to trusted clients. Do not use a public bind IP. Check Docker firewall rules and occupied ports first.
+Development preview. Use a trusted private tunnel and restrict access to trusted clients. Check the Docker firewall and existing listeners first. Compose rejects addresses outside RFC 1918 and 100.64.0.0/10 but cannot verify interface ownership or access controls.
 
-1. Copy .env.example to .env and set the actual tunnel IPv4 (RFC 1918 or 100.64.0.0/10). Compose runs a configuration check before starting either service. It rejects other address ranges but cannot verify tunnel ownership or firewall rules.
-2. Run docker compose up -d --build.
-3. Forward localhost:3000 over SSH and complete AdGuard Home setup (DNS on container port 53, admin on 80). Set a strong password.
-4. In AdGuard DNS settings set the sole upstream to gateway:5353; disable fallback upstreams and parallel alternatives. Enable desired filter lists.
-5. Configure client DNS to the tunnel IPv4 and route that IP through the tunnel. Do not route all traffic unless desired.
-6. Check DNS A/AAAA responses, blocked domains, TLS passthrough, and rejection of unlisted SNI. Verify no public access to ports 53 and 443.
+## First start
 
-DoH/DoT, automated AdGuard API provisioning, UI, IPv6 and QUIC proxying are not implemented in this milestone. Native apps and ECH may fail. Existing VPN and firewall must be inspected before deployment.
+1. Copy `.env.example` to `.env`. Set `PRIVATE_BIND_IP` to the actual IPv4 address of the tunnel and edit `ROUTED_DOMAINS`. An exact rule matches only that name. Add `*.example.org` separately for subdomains.
+2. For a fresh installation run `./scripts/init-adguard.sh` from a terminal. Enter a unique password of 12–72 bytes twice. The script creates `data/adguard/conf/AdGuardHome.yaml` for user `admin` and refuses to overwrite existing settings. For automation pipe one line from a secret manager into the script. Keep the generated file private.
+3. Run `docker compose up -d --build`, then `docker compose ps`. The gateway must be healthy before AdGuard starts.
+4. Forward server port 8080 over SSH to localhost. Open the forwarded address over HTTP, sign in and review filter lists. Never publish the admin interface externally.
+5. Configure clients to use the tunnel IPv4 for DNS and route that address through the tunnel. Check A and AAAA responses, filtering and TLS passthrough. Verify that ports 53 and 443 are inaccessible outside the tunnel.
 
-RU: Используйте только приватный IP туннеля. Допустимы диапазоны RFC 1918 и 100.64.0.0/10. Настройте AdGuard через SSH-проброс, upstream gateway:5353. Не публикуйте DNS или прокси в интернет. Перед запуском проверьте занятость портов и правила Docker/firewall.
+## Existing settings and manual installation
+
+Skip the initialization script for an existing installation. For the manual wizard forward localhost:3000 over SSH, select DNS port 53 and admin port 80 inside the container and set a strong password. Configure `gateway:5353` as the sole upstream with Docker DNS `127.0.0.11:53` as bootstrap. Disable fallback upstreams. The bootstrap address is specific to Docker's user-defined network.
+
+## Diagnostics
+
+`docker compose exec gateway /usr/local/bin/gateway --healthcheck` queries the first routed domain over UDP and TCP, verifies the configured IP and opens a TCP connection to the TLS listener. This local check does not test AdGuard filters, public resolution or a remote TLS handshake. Inspect `docker compose logs --tail=100 gateway adguard` for startup failures.
+
+DoH/DoT, custom UI, IPv6 and QUIC proxying are not implemented. Native apps and ECH may fail.
+
+## Русский
+
+Используйте только закрытый туннель. Скопируйте `.env.example` в `.env`, укажите адрес туннеля и домены. Убедитесь, что файрвол ограничивает доступ к портам 53 и 443.
+
+При первой установке запустите `./scripts/init-adguard.sh` и дважды введите пароль для `admin`. При существующей настройке пропустите этот шаг. Запустите `docker compose up -d --build` и проверьте `docker compose ps`. Для доступа к панели пробросьте порт 8080 через SSH. Проверьте фильтры и DNS с клиентского устройства в туннеле.

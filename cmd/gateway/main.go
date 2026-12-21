@@ -30,6 +30,10 @@ func main() {
 		}
 		switch os.Args[1] {
 		case "--check-config":
+		case "--adguard-config":
+			if err := writeAdGuardConfig(os.Stdin, os.Stdout); err != nil {
+				log.Fatal(err)
+			}
 		case "--healthcheck":
 			if err := health(ip, rules[0], "127.0.0.1:5353", "127.0.0.1:8443"); err != nil {
 				log.Fatal(err)

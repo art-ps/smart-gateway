@@ -19,3 +19,23 @@ jobs:
       - run: cp .env.example .env && docker compose config --quiet
       - run: docker compose build gateway validate
       - run: docker compose run --rm --no-deps validate
+      - name: Test first start and routed DNS without publishing ports
+        env:
+          COMPOSE_FILE: compose.yaml:.github/compose.test.yaml
+          PRIVATE_BIND_IP: 10.77.0.1
+          ROUTED_DOMAINS: demo.example.org
+        run: |
+          set -euo pipefail
+          trap 'docker compose down -v' EXIT
+          openssl rand -hex 24 | ./scripts/init-adguard.sh
+          test "$(stat -c %a data/adguard/conf/AdGuardHome.yaml)" = 600
+          if ./scripts/init-adguard.sh </dev/null; then exit 1; fi
+          docker compose up -d --wait --wait-timeout 60
+          for attempt in {1..10}; do
+            if docker compose exec -T adguard nslookup demo.example.org 127.0.0.1 | grep -Fq '10.77.0.1'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker compose logs --tail=50
+          exit 1
