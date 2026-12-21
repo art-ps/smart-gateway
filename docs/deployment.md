@@ -70,3 +70,26 @@ Custom UI, IPv6 and QUIC proxying are not implemented. Native apps and ECH may f
 Для DNS-over-TLS до первой настройки добавьте параметры из раздела Optional DNS-over-TLS и установите сертификат с ключом. Порт 853 по умолчанию не публикуется. Проверка после запуска — `docker compose exec gateway /usr/local/bin/gateway --check-dot`.
 
 Для DNS-over-HTTPS подключите `compose.doh.yaml`, укажите `DOH_HOSTNAME` и установите сертификат и ключ по инструкции выше. Проверка — `docker compose exec gateway /usr/local/bin/gateway --check-doh`. Все DoH-клиенты видны в AdGuard под адресом шлюза.
+
+## Optional web panel / Веб-панель
+
+The panel is disabled by default. Add `compose.panel.yaml` to the existing `COMPOSE_FILE` line in `.env`. For a standard installation use `COMPOSE_FILE=compose.yaml:compose.panel.yaml`. To keep both encrypted DNS services use `COMPOSE_FILE=compose.yaml:compose.dot.yaml:compose.doh.yaml:compose.panel.yaml`.
+
+On the server run the following in the project directory.
+
+```sh
+docker compose up -d --build
+docker compose exec gateway cat /var/lib/smart-gateway/token
+```
+
+Keep this administrator token private. From your workstation run `ssh -N -L 9090:127.0.0.1:9090 user@server` and open <http://127.0.0.1:9090>. Use a trusted workstation and the SSH tunnel. Never expose the HTTP admin port to the Internet. The token is held in browser session storage. Sign out when finished. To rotate it, rename the token inside the volume with `docker compose exec gateway mv /var/lib/smart-gateway/token /var/lib/smart-gateway/token.old` and restart the gateway. Read the new token with the command above.
+
+The first save overrides `ROUTED_DOMAINS` in the gateway container. Keep valid bootstrap rules in `.env` for Compose validation and for use when the panel is disabled. Up to 2048 rules are supported. New DNS queries and TLS connections pick up saved rules immediately. Existing sessions and cached DNS answers can persist. The route tester uses the last loaded gateway rules without contacting the requested site. The status card checks local DNS and the TLS listener plus the first routed name via AdGuard every 30 seconds. DoT and DoH labels indicate configuration only.
+
+The `panel-state` Docker volume stores the administrator token and saved domains. Back it up securely. Removing the volume (including with `docker compose down -v`) discards both. Disabling the panel leaves the volume intact and switches back to environment rules. Only one gateway instance should write to this volume.
+
+### Подключение
+
+По умолчанию панель выключена. В файле `.env` добавьте `:compose.panel.yaml` к текущему значению `COMPOSE_FILE`. Если этой строки нет, задайте `COMPOSE_FILE=compose.yaml:compose.panel.yaml`. Выполните команды запуска и получения токена выше. Пробросьте порт 9090 через SSH и откройте <http://127.0.0.1:9090>. Не публикуйте порт панели в интернете. Токен даёт полный доступ к правилам.
+
+После первого сохранения шлюз берёт правила из тома `panel-state`. При отключении панели снова используются правила из `.env`. Удаление тома приведёт к потере правил и токена. Изменения действуют для новых запросов и соединений. Устройство или AdGuard могут временно использовать записи из кеша.

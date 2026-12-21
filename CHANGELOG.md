@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a token-protected RU/EN web panel for live domain rules, route checks and gateway status.
 - Add opt-in DNS-over-HTTPS on the private TLS port with AdGuard filtering and a verified POST probe.
 - Support optional AdGuard DNS-over-TLS on the private interface with a certificate-verifying probe.
 - Add local DNS and TLS listener health checks and wait for readiness before starting AdGuard.

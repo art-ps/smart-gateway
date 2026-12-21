@@ -8,6 +8,10 @@ Private selective DNS and TLS passthrough gateway with AdGuard Home.
 
 See [deployment guide](docs/deployment.md). Requires an existing trusted private tunnel. Never bind the service to a public IP.
 
+## Web panel / Веб-панель
+
+[Enable the optional RU/EN panel](docs/deployment.md#optional-web-panel--веб-панель) to edit domain rules, check routing and monitor gateway and AdGuard readiness over an SSH tunnel.
+
 ## Development
 
 ```sh

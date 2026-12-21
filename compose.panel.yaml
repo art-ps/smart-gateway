@@ -1,0 +1,10 @@
+services:
+  gateway:
+    environment:
+      PANEL_DIR: /var/lib/smart-gateway
+    ports:
+      - "127.0.0.1:9090:9090/tcp"
+    volumes:
+      - panel-state:/var/lib/smart-gateway
+volumes:
+  panel-state:

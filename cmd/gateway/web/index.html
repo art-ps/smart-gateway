@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Gateway</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<header><nav>
+<svg class="logo" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"><path d="M17 2 31 10 17 18 3 10Z M3 17 17 25 31 17 M3 24 17 32 31 24"/></svg>
+<strong>Smart Gateway</strong><span class="grow"></span>
+<button id="lang">EN</button><button id="logout" hidden data-t="Выйти|Sign out"></button>
+</nav></header>
+<main>
+<section id="login" class="card">
+<div class="mark" data-icon="lock"></div>
+<h1 data-t="Вход в панель|Sign in"></h1>
+<p data-t="Введите токен доступа к шлюзу.|Enter your gateway access token."></p>
+<form id="auth"><input id="token" type="password" required autocomplete="current-password" placeholder="Token" aria-label="Token"><button class="primary" data-t="Войти|Sign in"></button></form>
+<p class="error" id="loginError" role="alert"></p>
+<details><summary data-t="Где найти токен?|Where is my token?"></summary><p data-t="Выполните на сервере в каталоге проекта|Run in the project directory on the server"></p><code>docker compose exec gateway cat /var/lib/smart-gateway/token</code></details>
+</section>
+<div id="dashboard" hidden>
+<div class="title"><div><h1 data-t="Маршрутизация|Routing"></h1><p data-t="Домены, для которых шлюз обрабатывает DNS и TLS|Domains handled by the DNS and TLS gateway"></p></div>
+<button class="primary" id="add"><i data-icon="plus"></i><span data-t="Добавить домен|Add domain"></span></button></div>
+<div class="grid">
+<section class="card list">
+<div class="toolbar"><h2 data-t="Правила|Rules"></h2><span id="count"></span><label class="search"><i data-icon="search"></i><input id="filter" type="search" aria-label="Search"></label></div>
+<div class="tabs"><button data-tab="all" data-t="Все|All" class="on"></button><button data-tab="exact" data-t="Точные|Exact"></button><button data-tab="wild" data-t="Поддомены|Subdomains"></button></div>
+<div id="rows"></div>
+<div class="foot"><span id="range"></span><div><button id="prev" aria-label="Previous">‹</button><button id="next" aria-label="Next">›</button></div></div>
+</section>
+<aside>
+<section class="card status"><div class="head"><h2 data-t="Состояние шлюза|Gateway status"></h2><button data-icon="refresh" id="refresh" aria-label="Refresh"></button></div>
+<div id="ip">—</div>
+<div class="metric"><span>DNS + TLS</span><b id="gateway">—</b></div>
+<div class="metric"><span>AdGuard Home</span><b id="adguard">—</b></div>
+<div class="metric"><span>DNS upstream</span><code id="upstream">—</code></div>
+<div class="metric"><span data-t="Настроено|Configured"></span><span id="protocols">—</span></div>
+<small id="time"></small></section>
+<section class="card check"><div class="head"><i data-icon="route"></i><h2 data-t="Проверить маршрут|Test a route"></h2></div>
+<p data-t="Проверка по сохранённым правилам без запроса к сайту.|Check saved rules without contacting the site."></p>
+<form id="test"><input id="hostname" placeholder="api.example.com" required aria-label="Domain"><button class="primary" data-icon="arrow" aria-label="Test"></button></form>
+<output id="result"></output></section>
+</aside></div></div></main>
+<dialog id="modal"><form id="editor"><div class="head"><h2 id="action"></h2><button type="button" id="close" aria-label="Close">×</button></div><input id="domain" required placeholder="example.com" aria-label="Domain"><p id="hint"></p><p class="error" id="problem" role="alert"></p><div class="actions"><button type="button" id="cancel" data-t="Отмена|Cancel"></button><button class="primary" id="save"></button></div></form></dialog>
+<div id="notice" role="status" hidden></div>
+</html>

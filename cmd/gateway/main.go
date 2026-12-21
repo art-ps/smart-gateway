@@ -1,15 +1,18 @@
 package main
 
 import (
+	"crypto/rand"
 	router "github.com/art-ps/smart-gateway/internal/dns"
 	"github.com/art-ps/smart-gateway/internal/doh"
 	"github.com/art-ps/smart-gateway/internal/proxy"
 	"github.com/miekg/dns"
 	"log"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"strings"
+	"time"
 )
 
 func validGateway(ip netip.Addr) bool {
@@ -21,7 +24,11 @@ func main() {
 	if e != nil || !validGateway(ip) {
 		log.Fatal("GATEWAY_IP must be an RFC 1918 or shared (100.64.0.0/10) tunnel IPv4")
 	}
-	rules := strings.Fields(os.Getenv("ROUTED_DOMAINS"))
+	dir := os.Getenv("PANEL_DIR")
+	rules, err := readRules(dir, strings.Fields(os.Getenv("ROUTED_DOMAINS")))
+	if err != nil {
+		log.Fatal(err)
+	}
 	upstream := os.Getenv("DNS_UPSTREAM")
 	if upstream == "" {
 		upstream = "1.1.1.1:53"
@@ -66,9 +73,23 @@ func main() {
 		return
 	}
 	r := router.Router{Rules: rules, Gateway: ip, Upstream: upstream}
-	errs := make(chan error, 4)
+	admin := &panel{dir: dir, ip: ip, upstream: upstream, doh: dohHost, dot: os.Getenv("DOT_HOSTNAME")}
+	admin.current.Store(&snapshot{Rules: rules, Revision: rand.Text()})
+	errs := make(chan error, 5)
+	if dir != "" {
+		if err := admin.loadToken(); err != nil {
+			log.Fatal(err)
+		}
+		server := &http.Server{Addr: ":9090", Handler: admin.handler(), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+		go func() { errs <- server.ListenAndServe() }()
+	}
+	handler := dns.HandlerFunc(func(w dns.ResponseWriter, q *dns.Msg) {
+		active := r
+		active.Rules = admin.current.Load().Rules
+		active.ServeDNS(w, q)
+	})
 	for _, network := range []string{"udp", "tcp"} {
-		go func(n string) { errs <- (&dns.Server{Addr: ":5353", Net: n, Handler: r}).ListenAndServe() }(network)
+		go func(n string) { errs <- (&dns.Server{Addr: ":5353", Net: n, Handler: handler}).ListenAndServe() }(network)
 	}
 	l, e := net.Listen("tcp", ":8443")
 	if e != nil {
@@ -95,7 +116,12 @@ func main() {
 			}
 			select {
 			case sem <- struct{}{}:
-				go func() { defer func() { <-sem }(); p.Handle(c) }()
+				go func() {
+					defer func() { <-sem }()
+					active := p
+					active.Rules = admin.current.Load().Rules
+					active.Handle(c)
+				}()
 			default:
 				c.Close()
 			}
