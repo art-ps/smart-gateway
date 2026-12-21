@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -54,6 +55,8 @@ type Server struct {
 	Rules    []string
 	Gateway  netip.Addr
 	Resolver *net.Resolver
+	DoHHost  string
+	DoHAddr  string
 }
 
 func (s Server) Handle(c net.Conn) {
@@ -78,45 +81,58 @@ func (s Server) handle(c net.Conn, lookup lookupFunc, dial dialFunc) {
 		return nil, errors.New("inspect only")
 	}})
 	_ = t.Handshake()
-	if !routing.Match(host, s.Rules) {
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	ips, e := lookup(ctx, "ip4", host+".")
-	if e != nil {
-		return
-	}
-	for _, ip := range ips {
-		if !PublicIPv4(ip) || ip.Unmap() == s.Gateway.Unmap() {
+	var upstream net.Conn
+	if s.DoHHost != "" && strings.EqualFold(host, s.DoHHost) {
+		// Only the configured SNI can reach the internal HTTPS listener.
+		var err error
+		upstream, err = dial(ctx, "tcp", s.DoHAddr)
+		if err != nil {
 			return
 		}
-	}
-	for _, ip := range ips {
-		upstream, e := dial(ctx, "tcp", net.JoinHostPort(ip.String(), "443"))
+	} else {
+		if !routing.Match(host, s.Rules) {
+			return
+		}
+		ips, e := lookup(ctx, "ip4", host+".")
 		if e != nil {
-			continue
-		}
-		cancel() // The established connection has its own deadline.
-		defer upstream.Close()
-		deadline := time.Now().Add(30 * time.Minute)
-		c.SetDeadline(deadline)
-		upstream.SetDeadline(deadline)
-		if _, e = io.Copy(upstream, bytes.NewReader(cap.b.Bytes())); e != nil {
 			return
 		}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			io.Copy(upstream, c)
-			if tcp, ok := upstream.(*net.TCPConn); ok {
-				tcp.CloseWrite()
+		for _, ip := range ips {
+			if !PublicIPv4(ip) || ip.Unmap() == s.Gateway.Unmap() {
+				return
 			}
-		}()
-		io.Copy(c, upstream)
-		c.Close()
-		upstream.Close()
-		<-done
+		}
+		for _, ip := range ips {
+			conn, err := dial(ctx, "tcp", net.JoinHostPort(ip.String(), "443"))
+			if err == nil {
+				upstream = conn
+				break
+			}
+		}
+		if upstream == nil {
+			return
+		}
+	}
+	cancel()
+	defer upstream.Close()
+	deadline := time.Now().Add(30 * time.Minute)
+	c.SetDeadline(deadline)
+	upstream.SetDeadline(deadline)
+	if _, e := io.Copy(upstream, bytes.NewReader(cap.b.Bytes())); e != nil {
 		return
 	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		io.Copy(upstream, c)
+		if tcp, ok := upstream.(*net.TCPConn); ok {
+			tcp.CloseWrite()
+		}
+	}()
+	io.Copy(c, upstream)
+	c.Close()
+	upstream.Close()
+	<-done
 }

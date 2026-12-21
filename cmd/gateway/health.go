@@ -27,12 +27,18 @@ func health(ip netip.Addr, rule, dnsAddr, tlsAddr string) error {
 
 func probeDNS(c *dns.Client, dnsAddr string, ip netip.Addr, rule string) error {
 	network := c.Net
-	name := dns.Fqdn(strings.Replace(rule, "*.", "x.", 1))
-	q := new(dns.Msg).SetQuestion(name, dns.TypeA)
+	q := probeQuestion(rule)
 	a, _, err := c.Exchange(q, dnsAddr)
 	if err != nil {
 		return fmt.Errorf("DNS %s: %w", network, err)
 	}
+	return checkAnswer(a, ip, network, q.Question[0].Name)
+}
+func probeQuestion(rule string) *dns.Msg {
+	name := dns.Fqdn(strings.Replace(rule, "*.", "x.", 1))
+	return new(dns.Msg).SetQuestion(name, dns.TypeA)
+}
+func checkAnswer(a *dns.Msg, ip netip.Addr, network, name string) error {
 	if a.Rcode != dns.RcodeSuccess || len(a.Answer) != 1 {
 		return fmt.Errorf("unexpected DNS %s response for %s", network, name)
 	}

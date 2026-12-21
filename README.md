@@ -21,4 +21,4 @@ CI starts an isolated Compose network and checks a routed DNS query through AdGu
 
 ## Русский
 
-Приватный Smart DNS и TLS-прокси с фильтрацией AdGuard Home. Инструкция: [развёртывание](docs/deployment.md). До проверки безопасности не использовать на публичном интерфейсе. DNS-over-TLS включается отдельно через AdGuard Home. DoH и собственная панель управления пока не реализованы.
+Приватный Smart DNS и TLS-прокси с фильтрацией AdGuard Home. Инструкция: [развёртывание](docs/deployment.md). До проверки безопасности не использовать на публичном интерфейсе. DNS-over-TLS и DNS-over-HTTPS включаются отдельно или вместе. Для управления фильтрами используйте панель AdGuard Home.

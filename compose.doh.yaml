@@ -1,0 +1,14 @@
+services:
+  validate:
+    environment:
+      DOH_HOSTNAME: ${DOH_HOSTNAME:?Set the DNS name on the DoH certificate}
+  gateway:
+    environment:
+      DOH_HOSTNAME: ${DOH_HOSTNAME:?Set the DNS name on the DoH certificate}
+    volumes:
+      - type: bind
+        source: ./data/doh
+        target: /etc/doh
+        read_only: true
+        bind:
+          create_host_path: false

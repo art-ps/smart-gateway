@@ -2,6 +2,7 @@ package main
 
 import (
 	router "github.com/art-ps/smart-gateway/internal/dns"
+	"github.com/art-ps/smart-gateway/internal/doh"
 	"github.com/art-ps/smart-gateway/internal/proxy"
 	"github.com/miekg/dns"
 	"log"
@@ -28,6 +29,10 @@ func main() {
 	if err := validateConfig(rules, upstream, os.Getenv("DOT_HOSTNAME")); err != nil {
 		log.Fatal(err)
 	}
+	dohHost := os.Getenv("DOH_HOSTNAME")
+	if dohHost != "" && !validHostname(dohHost) {
+		log.Fatal("invalid DOH_HOSTNAME")
+	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 2 {
 			log.Fatal("expected one command")
@@ -43,6 +48,10 @@ func main() {
 					log.Fatal(err)
 				}
 			}
+		case "--check-doh":
+			if err := checkDoH(ip, rules[0], dohHost); err != nil {
+				log.Fatal(err)
+			}
 		case "--check-dot":
 			if err := checkDoT(ip, rules[0], os.Getenv("DOT_HOSTNAME")); err != nil {
 				log.Fatal(err)
@@ -57,7 +66,7 @@ func main() {
 		return
 	}
 	r := router.Router{Rules: rules, Gateway: ip, Upstream: upstream}
-	errs := make(chan error, 3)
+	errs := make(chan error, 4)
 	for _, network := range []string{"udp", "tcp"} {
 		go func(n string) { errs <- (&dns.Server{Addr: ":5353", Net: n, Handler: r}).ListenAndServe() }(network)
 	}
@@ -67,6 +76,15 @@ func main() {
 	}
 	defer l.Close()
 	p := proxy.Server{Rules: rules, Gateway: ip}
+	if dohHost != "" {
+		listener, srv, err := doh.Listen(dohHost)
+		if err != nil {
+			log.Fatal(err)
+		}
+		p.DoHHost = dohHost
+		p.DoHAddr = listener.Addr().String()
+		go func() { errs <- srv.ServeTLS(listener, "", "") }()
+	}
 	sem := make(chan struct{}, 128)
 	go func() {
 		for {
