@@ -14,14 +14,29 @@ Development preview. Use a trusted private tunnel and restrict access to trusted
 
 Skip the initialization script for an existing installation. For the manual wizard forward localhost:3000 over SSH, select DNS port 53 and admin port 80 inside the container and set a strong password. Configure `gateway:5353` as the sole upstream with Docker DNS `127.0.0.11:53` as bootstrap. Disable fallback upstreams. The bootstrap address is specific to Docker's user-defined network.
 
+## Optional DNS-over-TLS
+
+For a fresh deployment, before running the initialization script, put a trusted certificate chain and its matching private key in `data/tls/fullchain.pem` and `data/tls/privkey.pem`. Use regular files, restrict access to the key and keep both outside Git. Make the certificate hostname resolve to the tunnel IP for clients. Add these lines to `.env`, replacing the example hostname.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.dot.yaml
+DOT_HOSTNAME=dns.example.org
+```
+
+Continue the first-start steps above. Only TCP 853 is added on the tunnel IP. Configure the client to require DoT with the certificate hostname. Plain DNS remains available on port 53. Run `docker compose exec gateway /usr/local/bin/gateway --check-dot` to verify the certificate and a routed A record through AdGuard. The probe uses the gateway container's system trust store. Restart AdGuard after renewing the files.
+
+For an existing installation keep the configuration file. Add the same environment settings and certificates, recreate the containers and configure encryption in AdGuard Home. Set the server name, certificate path `/etc/adguard-tls/fullchain.pem`, key path `/etc/adguard-tls/privkey.pem`, strict SNI and DoT port 853. Leave HTTPS and QUIC disabled. Changing `DOT_HOSTNAME` alone does not rewrite AdGuard settings.
+
 ## Diagnostics
 
 `docker compose exec gateway /usr/local/bin/gateway --healthcheck` queries the first routed domain over UDP and TCP, verifies the configured IP and opens a TCP connection to the TLS listener. This local check does not test AdGuard filters, public resolution or a remote TLS handshake. Inspect `docker compose logs --tail=100 gateway adguard` for startup failures.
 
-DoH/DoT, custom UI, IPv6 and QUIC proxying are not implemented. Native apps and ECH may fail.
+DoH, custom UI, IPv6 and QUIC proxying are not implemented. Native apps and ECH may fail.
 
 ## Русский
 
 Используйте только закрытый туннель. Скопируйте `.env.example` в `.env`, укажите адрес туннеля и домены. Убедитесь, что файрвол ограничивает доступ к портам 53 и 443.
 
 При первой установке запустите `./scripts/init-adguard.sh` и дважды введите пароль для `admin`. При существующей настройке пропустите этот шаг. Запустите `docker compose up -d --build` и проверьте `docker compose ps`. Для доступа к панели пробросьте порт 8080 через SSH. Проверьте фильтры и DNS с клиентского устройства в туннеле.
+
+Для DNS-over-TLS до первой настройки добавьте параметры из раздела Optional DNS-over-TLS и установите сертификат с ключом. Порт 853 по умолчанию не публикуется. Проверка после запуска — `docker compose exec gateway /usr/local/bin/gateway --check-dot`.

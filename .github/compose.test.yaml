@@ -1,5 +1,9 @@
 services:
   gateway:
+    volumes:
+      - ./data/tls/fullchain.pem:/test-ca.pem:ro
+    environment:
+      SSL_CERT_FILE: /test-ca.pem
     ports: !reset []
   adguard:
     ports: !reset []

@@ -1,0 +1,14 @@
+services:
+  gateway:
+    environment:
+      DOT_HOSTNAME: ${DOT_HOSTNAME:?Set the DNS name on the DoT certificate}
+  adguard:
+    ports:
+      - "${PRIVATE_BIND_IP:?Set private tunnel IPv4}:853:853/tcp"
+    volumes:
+      - type: bind
+        source: ./data/tls
+        target: /etc/adguard-tls
+        read_only: true
+        bind:
+          create_host_path: false

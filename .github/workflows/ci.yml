@@ -21,18 +21,28 @@ jobs:
       - run: docker compose run --rm --no-deps validate
       - name: Test first start and routed DNS without publishing ports
         env:
-          COMPOSE_FILE: compose.yaml:.github/compose.test.yaml
+          COMPOSE_FILE: compose.yaml:compose.dot.yaml:.github/compose.test.yaml
+          DOT_HOSTNAME: dns.example.org
           PRIVATE_BIND_IP: 10.77.0.1
           ROUTED_DOMAINS: demo.example.org
         run: |
           set -euo pipefail
           trap 'docker compose down -v' EXIT
+          mkdir -p data/tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -subj "/CN=$DOT_HOSTNAME" -addext "subjectAltName=DNS:$DOT_HOSTNAME" \
+            -keyout data/tls/privkey.pem -out data/tls/fullchain.pem
+          chmod 644 data/tls/fullchain.pem
           openssl rand -hex 24 | ./scripts/init-adguard.sh
           test "$(stat -c %a data/adguard/conf/AdGuardHome.yaml)" = 600
           if ./scripts/init-adguard.sh </dev/null; then exit 1; fi
           docker compose up -d --wait --wait-timeout 60
           for attempt in {1..10}; do
             if docker compose exec -T adguard nslookup demo.example.org 127.0.0.1 | grep -Fq '10.77.0.1'; then
+              docker compose exec -T gateway /usr/local/bin/gateway --check-dot
+              if docker compose exec -T -e DOT_HOSTNAME=wrong.example.org gateway /usr/local/bin/gateway --check-dot; then
+                exit 1
+              fi
               exit 0
             fi
             sleep 1
