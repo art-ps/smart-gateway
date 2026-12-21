@@ -27,7 +27,7 @@ func health(ip netip.Addr, rule, dnsAddr, tlsAddr string) error {
 
 func probeDNS(c *dns.Client, dnsAddr string, ip netip.Addr, rule string) error {
 	network := c.Net
-	name := dns.Fqdn(strings.Replace(rule, "*.", "probe.", 1))
+	name := dns.Fqdn(strings.Replace(rule, "*.", "x.", 1))
 	q := new(dns.Msg).SetQuestion(name, dns.TypeA)
 	a, _, err := c.Exchange(q, dnsAddr)
 	if err != nil {

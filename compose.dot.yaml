@@ -1,4 +1,7 @@
 services:
+  validate:
+    environment:
+      DOT_HOSTNAME: ${DOT_HOSTNAME:?Set the DNS name on the DoT certificate}
   gateway:
     environment:
       DOT_HOSTNAME: ${DOT_HOSTNAME:?Set the DNS name on the DoT certificate}

@@ -6,7 +6,7 @@ services:
     environment: &gateway-env
       GATEWAY_IP: ${PRIVATE_BIND_IP:?Set private tunnel IPv4}
       ROUTED_DOMAINS: ${ROUTED_DOMAINS:?Set allowed domains}
-      DNS_UPSTREAM: "1.1.1.1:53"
+      DNS_UPSTREAM: "${DNS_UPSTREAM:-1.1.1.1:53}"
   gateway:
     build: .
     restart: unless-stopped

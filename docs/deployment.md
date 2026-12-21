@@ -10,6 +10,10 @@ Development preview. Use a trusted private tunnel and restrict access to trusted
 4. Forward server port 8080 over SSH to localhost. Open the forwarded address over HTTP, sign in and review filter lists. Never publish the admin interface externally.
 5. Configure clients to use the tunnel IPv4 for DNS and route that address through the tunnel. Check A and AAAA responses, filtering and TLS passthrough. Verify that ports 53 and 443 are inaccessible outside the tunnel.
 
+## Routing configuration
+
+Use space-separated DNS names with at least two labels. Convert international names to Punycode. URLs, IP literals, misplaced wildcards and comma-separated lists fail validation. Set `DNS_UPSTREAM` in `.env` to a resolver in `host:port` format (default `1.1.1.1:53`). It handles names outside the routing list. The TLS proxy uses the container resolver to find the original destinations. Avoid pointing either resolver back at AdGuard.
+
 ## Existing settings and manual installation
 
 Skip the initialization script for an existing installation. For the manual wizard forward localhost:3000 over SSH, select DNS port 53 and admin port 80 inside the container and set a strong password. Configure `gateway:5353` as the sole upstream with Docker DNS `127.0.0.11:53` as bootstrap. Disable fallback upstreams. The bootstrap address is specific to Docker's user-defined network.

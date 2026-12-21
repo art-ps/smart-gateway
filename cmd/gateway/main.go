@@ -21,8 +21,12 @@ func main() {
 		log.Fatal("GATEWAY_IP must be an RFC 1918 or shared (100.64.0.0/10) tunnel IPv4")
 	}
 	rules := strings.Fields(os.Getenv("ROUTED_DOMAINS"))
-	if len(rules) == 0 {
-		log.Fatal("ROUTED_DOMAINS required")
+	upstream := os.Getenv("DNS_UPSTREAM")
+	if upstream == "" {
+		upstream = "1.1.1.1:53"
+	}
+	if err := validateConfig(rules, upstream, os.Getenv("DOT_HOSTNAME")); err != nil {
+		log.Fatal(err)
 	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 2 {
@@ -51,10 +55,6 @@ func main() {
 			log.Fatal("unknown command")
 		}
 		return
-	}
-	upstream := os.Getenv("DNS_UPSTREAM")
-	if upstream == "" {
-		upstream = "1.1.1.1:53"
 	}
 	r := router.Router{Rules: rules, Gateway: ip, Upstream: upstream}
 	errs := make(chan error, 3)

@@ -5,33 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/miekg/dns"
 )
-
-var hostnameLabel = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
-
-func validHostname(name string) bool {
-	if len(name) > 253 {
-		return false
-	}
-	if _, err := netip.ParseAddr(name); err == nil {
-		return false
-	}
-	labels := strings.Split(name, ".")
-	if len(labels) < 2 {
-		return false
-	}
-	for _, label := range labels {
-		if !hostnameLabel.MatchString(label) {
-			return false
-		}
-	}
-	return true
-}
 
 func writeDoT(out io.Writer, host string) error {
 	if !validHostname(host) {
