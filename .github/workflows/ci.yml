@@ -17,6 +17,23 @@ jobs:
       - run: go test -race -cover ./...
       - run: go build ./cmd/gateway
       - run: cp .env.example .env && docker compose config --quiet
+      - name: Check configurable port and ZeroTier override
+        run: |
+          docker compose config | grep -q 'published: "443"'
+          TLS_PORT=9443 COMPOSE_FILE=compose.yaml:compose.zerotier.yaml docker compose config > /tmp/zt.yaml
+          grep -q 'published: "9443"' /tmp/zt.yaml
+          grep -q 'com.docker.network.bridge.name: smartgw0' /tmp/zt.yaml
+          grep -q 'ipv4_address: 172.31.77.10' /tmp/zt.yaml
+      - name: Check Tailscale override and host network script
+        run: |
+          TLS_PORT=9443 COMPOSE_FILE=compose.yaml:compose.tailscale.yaml docker compose config > /tmp/ts.yaml
+          grep -q 'published: "9443"' /tmp/ts.yaml
+          grep -q 'com.docker.network.bridge.name: smartgw0' /tmp/ts.yaml
+          grep -q 'ipv4_address: 172.31.77.10' /tmp/ts.yaml
+          ! grep -q 'ca.pem' /tmp/ts.yaml || exit 1
+          bash -n deploy/host-network.sh
+          if env -i PATH="$PATH" bash deploy/host-network.sh 2>/tmp/host-network.err; then exit 1; fi
+          grep -q VPN_IF /tmp/host-network.err
       - run: docker compose build gateway validate
       - run: docker compose run --rm --no-deps validate
       - name: Test first start and routed DNS without publishing ports

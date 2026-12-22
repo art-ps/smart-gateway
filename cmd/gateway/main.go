@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"fmt"
 	router "github.com/art-ps/smart-gateway/internal/dns"
 	"github.com/art-ps/smart-gateway/internal/doh"
 	"github.com/art-ps/smart-gateway/internal/proxy"
@@ -63,6 +64,16 @@ func main() {
 			if err := checkDoT(ip, rules[0], os.Getenv("DOT_HOSTNAME")); err != nil {
 				log.Fatal(err)
 			}
+		case "--issue-profile":
+			host := os.Getenv("DOT_HOSTNAME")
+			if host == "" {
+				log.Fatal("DOT_HOSTNAME is required")
+			}
+			notAfter, err := issueProfile("data", ip, host, rules, time.Now())
+			if err != nil {
+				log.Fatal(err)
+			}
+			fmt.Println("NotAfter:", notAfter.Format(time.RFC3339))
 		case "--healthcheck":
 			if err := health(ip, rules[0], "127.0.0.1:5353", "127.0.0.1:8443"); err != nil {
 				log.Fatal(err)
@@ -123,6 +134,7 @@ func main() {
 					active.Handle(c)
 				}()
 			default:
+				log.Printf("deny client=%s sni=\"\" reason=limit", c.RemoteAddr())
 				c.Close()
 			}
 		}

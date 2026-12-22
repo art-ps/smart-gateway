@@ -21,7 +21,7 @@ services:
       validate:
         condition: service_completed_successfully
     ports:
-      - "${PRIVATE_BIND_IP}:443:8443/tcp"
+      - "${PRIVATE_BIND_IP}:${TLS_PORT:-443}:8443/tcp"
     networks: [backend]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

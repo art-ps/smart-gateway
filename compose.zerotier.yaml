@@ -1,0 +1,19 @@
+services:
+  gateway:
+    networks:
+      backend:
+        ipv4_address: 172.31.77.10
+    volumes:
+      - type: bind
+        source: ./data/tls/ca.pem
+        target: /etc/smart-gateway/ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  backend:
+    driver_opts:
+      com.docker.network.bridge.name: smartgw0
+    ipam:
+      config:
+        - subnet: 172.31.77.0/24

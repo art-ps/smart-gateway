@@ -1,0 +1,13 @@
+[Unit]
+Description=Smart Gateway host network rules
+After=docker.service tailscaled.service zerotier-one.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/default/smart-gateway-network
+ExecStart=/usr/local/sbin/smart-gateway-host-network
+
+[Install]
+WantedBy=multi-user.target

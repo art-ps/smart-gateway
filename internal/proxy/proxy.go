@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/art-ps/smart-gateway/internal/routing"
 	"io"
+	"log"
 	"net"
 	"net/netip"
 	"strings"
@@ -57,6 +58,43 @@ type Server struct {
 	Resolver *net.Resolver
 	DoHHost  string
 	DoHAddr  string
+	Idle     time.Duration // zero means 5 minutes
+	Log      *log.Logger   // nil means log.Default()
+}
+
+// idleConn extends the deadline of both ends of a relay before each Read and
+// Write, so traffic in either direction keeps the whole session alive.
+type idleConn struct {
+	net.Conn
+	peer net.Conn
+	idle time.Duration
+}
+
+func (c idleConn) touch() {
+	d := time.Now().Add(c.idle)
+	c.Conn.SetDeadline(d)
+	c.peer.SetDeadline(d)
+}
+func (c idleConn) Read(p []byte) (int, error) {
+	c.touch()
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.touch()
+	}
+	return n, err
+}
+func (c idleConn) Write(p []byte) (int, error) {
+	c.touch()
+	return c.Conn.Write(p)
+}
+
+// deny logs one rejected connection. SNI is quoted so client bytes cannot forge log lines.
+func (s Server) deny(c net.Conn, sni, reason string) {
+	l := s.Log
+	if l == nil {
+		l = log.Default()
+	}
+	l.Printf("deny client=%s sni=%q reason=%s", c.RemoteAddr(), sni, reason)
 }
 
 func (s Server) Handle(c net.Conn) {
@@ -81,6 +119,9 @@ func (s Server) handle(c net.Conn, lookup lookupFunc, dial dialFunc) {
 		return nil, errors.New("inspect only")
 	}})
 	_ = t.Handshake()
+	if cap.b.Len() == 0 {
+		return // closed without a byte, e.g. health probe: not a client denial
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	var upstream net.Conn
@@ -89,18 +130,26 @@ func (s Server) handle(c net.Conn, lookup lookupFunc, dial dialFunc) {
 		var err error
 		upstream, err = dial(ctx, "tcp", s.DoHAddr)
 		if err != nil {
+			s.deny(c, host, "dial_failed")
 			return
 		}
 	} else {
+		if host == "" {
+			s.deny(c, host, "no_sni")
+			return
+		}
 		if !routing.Match(host, s.Rules) {
+			s.deny(c, host, "not_routed")
 			return
 		}
 		ips, e := lookup(ctx, "ip4", host+".")
-		if e != nil {
+		if e != nil || len(ips) == 0 {
+			s.deny(c, host, "resolve_failed")
 			return
 		}
 		for _, ip := range ips {
 			if !PublicIPv4(ip) || ip.Unmap() == s.Gateway.Unmap() {
+				s.deny(c, host, "private_address")
 				return
 			}
 		}
@@ -112,26 +161,31 @@ func (s Server) handle(c net.Conn, lookup lookupFunc, dial dialFunc) {
 			}
 		}
 		if upstream == nil {
+			s.deny(c, host, "dial_failed")
 			return
 		}
 	}
 	cancel()
 	defer upstream.Close()
-	deadline := time.Now().Add(30 * time.Minute)
-	c.SetDeadline(deadline)
-	upstream.SetDeadline(deadline)
-	if _, e := io.Copy(upstream, bytes.NewReader(cap.b.Bytes())); e != nil {
+	idle := s.Idle
+	if idle == 0 {
+		idle = 5 * time.Minute
+	}
+	cc := idleConn{c, upstream, idle}
+	uc := idleConn{upstream, c, idle}
+	cc.touch()
+	if _, e := io.Copy(uc, bytes.NewReader(cap.b.Bytes())); e != nil {
 		return
 	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		io.Copy(upstream, c)
+		io.Copy(uc, cc)
 		if tcp, ok := upstream.(*net.TCPConn); ok {
 			tcp.CloseWrite()
 		}
 	}()
-	io.Copy(c, upstream)
+	io.Copy(cc, uc)
 	c.Close()
 	upstream.Close()
 	<-done
