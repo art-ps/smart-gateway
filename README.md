@@ -4,6 +4,8 @@ Private selective DNS and TLS passthrough gateway with AdGuard Home.
 
 **Development preview — not production ready.**
 
+![Smart Gateway web panel: domain rules, gateway status and route test](docs/images/panel.jpg)
+
 ## Quick start
 
 Requires a Linux server with Docker Compose and an existing trusted private tunnel; [Tailscale](docs/deployment.md#tailscale--tailscale) is the recommended one. Never bind the service to a public IP. See the [deployment guide](docs/deployment.md), or give the section below to an AI agent.
